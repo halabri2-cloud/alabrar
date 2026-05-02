@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>نظام إدارة الحضور المدرسي الذكي</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Tajawal', sans-serif;
+            background-color: #f1f5f9;
+        }
+        .btn-interact {
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .btn-interact:hover {
+            transform: translateY(-2px);
+            filter: brightness(110%);
+        }
+        .btn-interact:active {
+            transform: translateY(0);
+            filter: brightness(95%);
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useMemo, useRef } = React;
+        
+        const Icons = {
+            Users: () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>,
+            Calendar: () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg>,
+            Chart: () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="12" x2="12" y1="20" y2="10"/><line x1="18" x2="18" y1="20" y2="4"/><line x1="6" x2="6" y1="20" y2="16"/></svg>,
+            Settings: () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>,
+            X: () => <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" x2="6" y1="6" y2="18"/><line x1="6" x2="18" y1="6" y2="18"/></svg>,
+            Edit: () => <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>,
+            School: () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c0 2 2 3 6 3s6-1 6-3v-5"/></svg>,
+            Message: () => <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>,
+            Check: () => <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>,
+            Trash: () => <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>,
+            Upload: () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
+        };
+
+        const Dashboard = ({ students, attendanceRecords, today }) => {
+            const [filterGrade, setFilterGrade] = useState('الكل');
+            const [filterSection, setFilterSection] = useState('الكل');
+
+            const { grades, sections } = useMemo(() => {
+                const g = new Set();
+                const s = new Set();
+                students.forEach(student => {
+                    if (student.grade) g.add(student.grade);
+                    if (student.section) s.add(student.section);
+                });
+                return { 
+                    grades: ['الكل', ...Array.from(g)], 
+                    sections: ['الكل', ...Array.from(s)] 
+                };
+            }, [students]);
+
+            const filteredStudents = useMemo(() => {
+                return students.filter(s => {
+                    const gradeMatch = filterGrade === 'الكل' || s.grade === filterGrade;
+                    const sectionMatch = filterSection === 'الكل' || s.section === filterSection;
+                    return gradeMatch && sectionMatch;
+                });
+            }, [students, filterGrade, filterSection]);
+
+            const todayRecord = attendanceRecords[today] || {};
+            const totalStudents = filteredStudents.length;
+            let present = 0, absent = 0, late = 0;
+            
+            filteredStudents.forEach(s => {
+                const status = todayRecord[s.id] || 'present';
+                if (status === 'present') present++;
+                else if (status === 'absent') absent++;
+                else if (status === 'late') late++;
+            });
+
+            const attendanceRate = totalStudents ? Math.round(((present + late) / totalStudents) * 100) : 0;
+            const presentPct = totalStudents ? (present / totalStudents) * 100 : 0;
+            const latePct = totalStudents ? (late / totalStudents) * 100 : 0;
+            const absentPct = totalStudents ? (absent / totalStudents) * 100 : 0;
+
+            return (
+                <div className="space-y-6">
+                    <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                        <h2 className="text-2xl font-black text-slate-800 tracking-tight">لوحة المتابعة اليومية</h2>
+                        <div className="flex flex-wrap items-center gap-3 bg-white px-5 py-3 rounded-2xl shadow-sm border border-slate-200">
+                            <div className="flex items-center gap-2 text-sm">
+                                <label className="text-xs font-bold text-slate-400">الصف:</label>
+                                <select value={filterGrade} onChange={(e) => setFilterGrade(e.target.value)} className="border-none bg-transparent text-blue-600 font-bold outline-none cursor-pointer focus:ring-0">
+                                    {grades.map(g => <option key={g} value={g}>{g}</option>)}
+                                </select>
+                            </div>
+                            <div className="w-px h-6 bg-slate-200 mx-1"></div>
+                            <div className="flex items-center gap-2 text-sm">
+                                <label className="text-xs font-bold text-slate-400">الشعبة:</label>
+                                <select value={filterSection} onChange={(e) => setFilterSection(e.target.value)} className="border-none bg-transparent text-indigo-600 font-bold outline-none cursor-pointer focus:ring-0">
+                                    {sections.map(s => <option key={s} value={s}>{s}</option>)}
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                        <StatCard title="إجمالي الطلاب" value={totalStudents} icon={<Icons.Users/>} gradient="from-blue-500 to-blue-700" />
+                        <StatCard title="نسبة الانضباط" value={`${attendanceRate}%`} icon={<Icons.Chart/>} gradient="from-emerald-500 to-teal-700" />
+                        <StatCard title="الغياب اليوم" value={absent} icon={<Icons.X/>} gradient="from-rose-500 to-red-700" />
+                        <StatCard title="التأخير" value={late} icon={<Icons.Calendar/>} gradient="from-amber-500 to-orange-700" />
+                    </div>
+
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                        <div className="bg-white p-8 rounded-3xl shadow-sm border border-slate-200 flex flex-col justify-center items-center min-h-[350px]">
+                            <h3 className="text-lg font-bold mb-8 text-slate-700 w-full text-right">تحليل الحالات</h3>
+                            {totalStudents > 0 ? (
+                                <div className="relative w-56 h-56 rounded-full flex items-center justify-center shadow-lg" 
+                                     style={{ background: `conic-gradient(#10b981 0% ${presentPct}%, #f59e0b ${presentPct}% ${presentPct + latePct}%, #ef4444 ${presentPct + latePct}% ${presentPct + latePct + absentPct}%, #e2e8f0 ${presentPct + latePct + absentPct}% 100%)` }}>
+                                    <div className="bg-white w-40 h-40 rounded-full flex flex-col items-center justify-center shadow-inner text-center">
+                                        <span className="text-4xl font-black text-slate-800">{attendanceRate}%</span>
+                                        <span className="text-xs text-slate-400 font-bold uppercase tracking-wider">منضبطون</span>
+                                    </div>
+                                </div>
+                            ) : <div className="text-slate-300 italic">لا توجد بيانات متاحة</div>}
+                        </div>
+                        <div className="bg-white p-8 rounded-3xl shadow-sm border border-slate-200">
+                             <h3 className="text-lg font-bold mb-4 text-slate-700">مؤشرات التقدم</h3>
+                             <div className="space-y-8 mt-8">
+                                <ProgressBar label="الحضور التام" value={present} total={totalStudents} color="bg-emerald-500" />
+                                <ProgressBar label="حالات الغياب" value={absent} total={totalStudents} color="bg-rose-500" />
+                                <ProgressBar label="حالات التأخير" value={late} total={totalStudents} color="bg-amber-500" />
+                             </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const StatCard = ({ title, value, icon, gradient }) => (
+            <div className={`bg-gradient-to-br ${gradient} p-6 rounded-3xl shadow-lg shadow-blue-900/5 text-white flex items-center gap-5 btn-interact`}>
+                <div className="bg-white/20 p-4 rounded-2xl backdrop-blur-md">{icon}</div>
+                <div><p className="text-xs font-bold text-white/70 uppercase tracking-wide mb-1">{title}</p><p className="text-3xl font-black">{value}</p></div>
+            </div>
+        );
+
+        const ProgressBar = ({ label, value, total, color }) => {
+            const pct = total > 0 ? (value / total) * 100 : 0;
+            return (
+                <div>
+                    <div className="flex justify-between text-xs font-bold mb-2 text-slate-600"><span>{label}</span><span>{pct.toFixed(1)}%</span></div>
+                    <div className="w-full bg-slate-100 h-3 rounded-full overflow-hidden shadow-inner">
+                        <div className={`${color} h-full transition-all duration-1000 ease-out rounded-full shadow-sm`} style={{ width: `${pct}%` }}></div>
+                    </div>
+                </div>
+            );
+        };
+
+        const Attendance = ({ students, attendanceRecords, setAttendanceRecords, today, schoolInfo }) => {
+            const [selectedDate, setSelectedDate] = useState(today);
+            const [filterGrade, setFilterGrade] = useState('الكل');
+            const [filterSection, setFilterSection] = useState('الكل');
+            
+            const { grades, sections } = useMemo(() => {
+                const g = new Set();
+                const s = new Set();
+                students.forEach(student => {
+                    if (student.grade) g.add(student.grade);
+                    if (student.section) s.add(student.section);
+                });
+                return { 
+                    grades: ['الكل', ...Array.from(g)], 
+                    sections: ['الكل', ...Array.from(s)] 
+                };
+            }, [students]);
+
+            const filtered = useMemo(() => {
+                return students.filter(s => {
+                    const gradeMatch = filterGrade === 'الكل' || s.grade === filterGrade;
+                    const sectionMatch = filterSection === 'الكل' || s.section === filterSection;
+                    return gradeMatch && sectionMatch;
+                });
+            }, [students, filterGrade, filterSection]);
+
+            const currentRecords = attendanceRecords[selectedDate] || {};
+
+            const handleMark = (id, status) => {
+                setAttendanceRecords(prev => ({
+                    ...prev,
+                    [selectedDate]: { ...(prev[selectedDate] || {}), [id]: status }
+                }));
+            };
+
+            const sendWA = (student) => {
+                if (!student.parentPhone || student.parentPhone === "غير مسجل" || student.parentPhone === "" || student.parentPhone === "0") {
+                    return alert("لا يوجد رقم هاتف صالح مسجل لهذا الطالب.");
+                }
+                
+                let phone = String(student.parentPhone).replace(/\D/g, ''); 
+                if (phone.startsWith('0')) phone = '968' + phone.substring(1);
+                else if (phone.length === 8) phone = '968' + phone;
+
+                const msg = `إشعار غياب: الطالب/ـة *${student.name}* غائب اليوم ${selectedDate}.\nمدرسة: *${schoolInfo.name}*`;
+                window.open(`https://api.whatsapp.com/send?phone=${phone}&text=${encodeURIComponent(msg)}`, '_blank');
+            };
+
+            return (
+                <div className="space-y-6">
+                    <div className="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex flex-wrap justify-between items-center gap-4">
+                        <div className="flex items-center gap-3">
+                            <div className="bg-blue-100 p-3 rounded-xl text-blue-600"><Icons.Calendar/></div>
+                            <h2 className="text-xl font-black text-slate-800">سجل الحضور</h2>
+                        </div>
+                        <div className="flex flex-wrap gap-3">
+                            <input type="date" value={selectedDate} onChange={e => setSelectedDate(e.target.value)} className="border-slate-200 border p-2 rounded-xl text-sm focus:ring-2 focus:ring-blue-100 outline-none" />
+                            <select value={filterGrade} onChange={e => setFilterGrade(e.target.value)} className="border-slate-200 border p-2 rounded-xl text-sm font-bold">
+                                {grades.map(g => <option key={g} value={g}>{g === 'الكل' ? 'كل الصفوف' : `صف: ${g}`}</option>)}
+                            </select>
+                            <select value={filterSection} onChange={e => setFilterSection(e.target.value)} className="border-slate-200 border p-2 rounded-xl text-sm font-bold">
+                                {sections.map(s => <option key={s} value={s}>{s === 'الكل' ? 'كل الشعب' : `شعبة: ${s}`}</option>)}
+                            </select>
+                        </div>
+                    </div>
+                    
+                    <div className="bg-white rounded-3xl shadow-sm border border-slate-200 overflow-hidden">
+                        <div className="overflow-x-auto">
+                            <table className="w-full text-right min-w-[700px]">
+                                <thead className="bg-slate-50 text-[11px] font-black text-slate-400 uppercase tracking-wider">
+                                    <tr>
+                                        <th className="p-5">اسم الطالب</th>
+                                        <th className="p-5">الصف</th>
+                                        <th className="p-5">الشعبة</th>
+                                        <th className="p-5 text-center">الإجراء</th>
+                                        <th className="p-5 text-center">الحالة</th>
+                                        <th className="p-5 text-center">تنبيه</th>
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y divide-slate-100">
+                                    {filtered.map(s => {
+                                        const status = currentRecords[s.id] || 'present';
+                                        return (
+                                            <tr key={s.id} className="hover:bg-slate-50/50 transition-colors group">
+                                                <td className="p-5 font-bold text-slate-700">{s.name}</td>
+                                                <td className="p-5"><span className="text-xs font-bold text-slate-500">{s.grade}</span></td>
+                                                <td className="p-5"><span className="text-xs font-bold text-slate-500">{s.section}</span></td>
+                                                <td className="p-5">
+                                                    <div className="flex justify-center gap-2">
+                                                        <button onClick={() => handleMark(s.id, 'present')} className={`btn-interact p-2 rounded-xl text-xs font-bold ${status === 'present' ? 'bg-emerald-500 text-white shadow-lg shadow-emerald-200' : 'bg-slate-100 text-slate-500 hover:bg-emerald-50'}`}><Icons.Check/></button>
+                                                        <button onClick={() => handleMark(s.id, 'absent')} className={`btn-interact p-2 rounded-xl text-xs font-bold ${status === 'absent' ? 'bg-rose-500 text-white shadow-lg shadow-rose-200' : 'bg-slate-100 text-slate-500 hover:bg-rose-50'}`}><Icons.X/></button>
+                                                        <button onClick={() => handleMark(s.id, 'late')} className={`btn-interact p-2 rounded-xl text-xs font-bold ${status === 'late' ? 'bg-amber-500 text-white shadow-lg shadow-amber-200' : 'bg-slate-100 text-slate-500 hover:bg-amber-50'}`}><Icons.Calendar/></button>
+                                                    </div>
+                                                </td>
+                                                <td className="p-5 text-center">
+                                                    <span className={`text-[10px] font-black px-2 py-1 rounded-md ${status === 'present' ? 'text-emerald-600 bg-emerald-50' : status === 'absent' ? 'text-rose-600 bg-rose-50' : 'text-amber-600 bg-amber-50'}`}>
+                                                        {status === 'present' ? 'حاضر' : status === 'absent' ? 'غائب' : 'متأخر'}
+                                                    </span>
+                                                </td>
+                                                <td className="p-5 text-center">
+                                                    <button onClick={() => sendWA(s)} className={`btn-interact p-2 rounded-full border ${status === 'absent' ? 'bg-emerald-50 text-emerald-600 shadow-sm border-emerald-100' : 'opacity-20 pointer-events-none grayscale'}`} title="إرسال تنبيه واتساب">
+                                                        <Icons.Message/>
+                                                    </button>
+                                                </td>
+                                            </tr>
+                                        );
+                                    })}
+                                </tbody>
+                            </table>
+                        </div>
+                        {filtered.length === 0 && <div className="py-20 text-center text-slate-300 font-bold italic">لا توجد بيانات للعرض</div>}
+                    </div>
+                </div>
+            );
+        };
+
+        const StudentsManagement = ({ students, setStudents }) => {
+            const [entry, setEntry] = useState({ id: null, name: '', grade: '', section: '', parentPhone: '' });
+            const [isEditing, setIsEditing] = useState(false);
+            
+            const handleSubmit = (e) => {
+                e.preventDefault();
+                if(!entry.name) return;
+                
+                // Clean phone number before saving
+                const cleanPhone = entry.parentPhone ? String(entry.parentPhone).replace(/[^\d]/g, '') : '';
+                
+                if (isEditing) {
+                    setStudents(students.map(s => s.id === entry.id ? { ...entry, parentPhone: cleanPhone } : s));
+                    setIsEditing(false);
+                } else {
+                    setStudents([{ ...entry, parentPhone: cleanPhone, id: Date.now().toString() }, ...students]);
+                }
+                setEntry({ id: null, name: '', grade: '', section: '', parentPhone: '' });
+            };
+
+            return (
+                <div className="space-y-8">
+                    <form onSubmit={handleSubmit} className="bg-white p-8 rounded-3xl shadow-sm grid grid-cols-1 md:grid-cols-5 gap-4">
+                        <div className="md:col-span-5 flex justify-between">
+                             <h3 className="font-black text-slate-800">{isEditing ? 'تعديل بيانات طالب' : 'إضافة طالب جديد'}</h3>
+                             {isEditing && <button type="button" onClick={() => {setEntry({ id: null, name: '', grade: '', section: '', parentPhone: '' }); setIsEditing(false);}} className="text-rose-500 text-xs font-bold underline">إلغاء التعديل</button>}
+                        </div>
+                        <input placeholder="الاسم الكامل" value={entry.name} onChange={e => setEntry({...entry, name: e.target.value})} className="bg-slate-50 border-none p-4 rounded-2xl outline-none font-bold" required />
+                        <input placeholder="الصف" value={entry.grade} onChange={e => setEntry({...entry, grade: e.target.value})} className="bg-slate-50 border-none p-4 rounded-2xl outline-none font-bold" required />
+                        <input placeholder="الشعبة" value={entry.section} onChange={e => setEntry({...entry, section: e.target.value})} className="bg-slate-50 border-none p-4 rounded-2xl outline-none font-bold" />
+                        <input placeholder="رقم الهاتف (9xxxxxxx)" value={entry.parentPhone} onChange={e => setEntry({...entry, parentPhone: e.target.value})} className="bg-slate-50 border-none p-4 rounded-2xl outline-none font-bold" required />
+                        <button className="btn-interact bg-slate-800 text-white rounded-2xl font-black py-4 flex justify-center items-center gap-2">
+                             <Icons.Check/> {isEditing ? 'تحديث' : 'حفظ'}
+                        </button>
+                    </form>
+
+                    <div className="bg-white rounded-3xl shadow-sm border border-slate-200 p-8">
+                        <h3 className="font-black text-slate-800 mb-6 flex justify-between items-center">
+                            <span>سجل الطلاب الحالي</span>
+                            <span className="bg-slate-100 px-4 py-1 rounded-full text-xs text-slate-500">{students.length} طالب</span>
+                        </h3>
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                            {students.map(s => (
+                                <div key={s.id} className="p-4 border border-slate-100 rounded-2xl flex justify-between items-center group bg-slate-50/30">
+                                    <div className="overflow-hidden">
+                                        <p className="font-black text-sm text-slate-800 truncate">{s.name}</p>
+                                        <p className="text-[10px] font-bold text-slate-400">{s.grade} - شعبة {s.section}</p>
+                                        <p className="text-[10px] text-blue-500 font-bold mt-1">{s.parentPhone || "لا يوجد هاتف"}</p>
+                                    </div>
+                                    <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                        <button onClick={() => {setEntry(s); setIsEditing(true); window.scrollTo({top: 0, behavior: 'smooth'});}} className="p-2 text-blue-500 hover:bg-blue-100 rounded-xl btn-interact"><Icons.Edit/></button>
+                                        <button onClick={() => { if(confirm('هل أنت متأكد من حذف هذا الطالب؟')) setStudents(students.filter(x => x.id !== s.id)) }} className="p-2 text-rose-500 hover:bg-rose-100 rounded-xl btn-interact"><Icons.Trash/></button>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const SettingsView = ({ schoolInfo, setSchoolInfo, setStudents, setAttendanceRecords }) => {
+            const excelRef = useRef();
+            
+            const importExcel = (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = (evt) => {
+                    try {
+                        const workbook = XLSX.read(evt.target.result, { type: 'binary' });
+                        const jsonData = XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]], { defval: "" });
+                        
+                        if (jsonData.length === 0) return alert("الملف فارغ!");
+
+                        const headers = Object.keys(jsonData[0]);
+                        
+                        const colMaps = {
+                            name: ["اسم الطالب", "الاسم", "الاسم الكامل", "student name", "name", "full name", "الطالب"],
+                            grade: ["الصف", "المستوى", "grade", "level", "class", "year", "اسم الصف"],
+                            section: ["الشعبة", "الفصل", "القسم", "المجموعة", "section", "class group", "group", "شعبة"],
+                            phone: ["رقم هاتف ولي الأمر", "رقم ولي الأمر", "الهاتف", "الجوال", "رقم التواصل", "phone", "mobile", "guardian phone", "tel", "رقم الهاتف", "رقم الجوال"]
+                        };
+
+                        const findKey = (v) => headers.find(h => v.some(x => String(h).toLowerCase().trim() === x.toLowerCase() || String(h).toLowerCase().includes(x.toLowerCase())));
+                        
+                        const keys = { 
+                            name: findKey(colMaps.name), 
+                            grade: findKey(colMaps.grade), 
+                            section: findKey(colMaps.section), 
+                            phone: findKey(colMaps.phone) 
+                        };
+
+                        if (!keys.name) return alert("فشل الاستيراد: لم نتمكن من تحديد عمود 'الاسم' في ملف Excel.");
+
+                        const processed = jsonData.map((row, i) => {
+                            // Extract and clean phone number
+                            let rawPhone = String(row[keys.phone] || "").trim();
+                            let cleanPhone = rawPhone.replace(/[^\d]/g, '');
+                            
+                            return {
+                                id: `xl-${Date.now()}-${i}`,
+                                name: String(row[keys.name]).trim(),
+                                grade: String(row[keys.grade] || "غير محدد").trim(),
+                                section: String(row[keys.section] || "غير محدد").trim(),
+                                parentPhone: cleanPhone
+                            };
+                        }).filter(x => x.name !== "");
+
+                        setStudents(prev => [...prev, ...processed]);
+                        alert(`نجاح: تم استيراد ${processed.length} طالب بنجاح.`);
+                    } catch (err) { 
+                        console.error(err);
+                        alert("حدث خطأ أثناء معالجة ملف Excel. تأكد من توافق تنسيق الملف."); 
+                    }
+                    e.target.value = '';
+                };
+                reader.readAsBinaryString(file);
+            };
+
+            return (
+                <div className="space-y-8">
+                    <div className="bg-white p-8 rounded-3xl shadow-sm border border-slate-200">
+                        <h3 className="font-black mb-6 text-slate-800 text-lg flex items-center gap-3"><Icons.School/> بيانات المؤسسة</h3>
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                            <div className="space-y-1">
+                                <label className="text-[10px] font-bold text-slate-400 mr-2 uppercase">اسم المدرسة</label>
+                                <input value={schoolInfo.name} onChange={e => setSchoolInfo({...schoolInfo, name: e.target.value})} className="w-full bg-slate-50 p-4 rounded-2xl outline-none focus:ring-2 focus:ring-blue-400 font-bold" />
+                            </div>
+                            <div className="space-y-1">
+                                <label className="text-[10px] font-bold text-slate-400 mr-2 uppercase">مدير المدرسة</label>
+                                <input value={schoolInfo.principal} onChange={e => setSchoolInfo({...schoolInfo, principal: e.target.value})} className="w-full bg-slate-50 p-4 rounded-2xl outline-none focus:ring-2 focus:ring-blue-400 font-bold" />
+                            </div>
+                            <div className="space-y-1">
+                                <label className="text-[10px] font-bold text-slate-400 mr-2 uppercase">العام الأكاديمي</label>
+                                <input value={schoolInfo.academicYear} onChange={e => setSchoolInfo({...schoolInfo, academicYear: e.target.value})} className="w-full bg-slate-50 p-4 rounded-2xl outline-none focus:ring-2 focus:ring-blue-400 font-bold" />
+                            </div>
+                        </div>
+                    </div>
+                    <div className="bg-white p-8 rounded-3xl shadow-sm border border-slate-200">
+                        <h3 className="font-black mb-2 text-blue-700 text-lg flex items-center gap-3">الاستيراد الذكي للبيانات</h3>
+                        <p className="text-xs text-slate-400 mb-6">يرجى التأكد من أن ملف Excel يحتوي على أعمدة واضحة لـ (الاسم، الصف، الشعبة، رقم الهاتف).</p>
+                        <div className="flex flex-wrap gap-4">
+                            <input type="file" hidden ref={excelRef} onChange={importExcel} accept=".xlsx,.xls" />
+                            <button onClick={() => excelRef.current.click()} className="btn-interact bg-blue-600 text-white px-8 py-4 rounded-2xl font-black flex items-center gap-3 shadow-lg shadow-blue-200">
+                                <Icons.Upload/> استيراد ملف Excel الطلاب
+                            </button>
+                            <button onClick={() => { if(confirm('تحذير: سيتم مسح كافة الطلاب وسجلات الحضور نهائياً. هل أنت متأكد؟')) { setStudents([]); setAttendanceRecords({}); }}} className="btn-interact bg-rose-50 text-rose-600 border border-rose-100 px-8 py-4 rounded-2xl font-black">
+                                مسح كافة البيانات
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        function App() {
+            const [tab, setTab] = useState('dashboard');
+            const [students, setStudents] = useState(() => JSON.parse(localStorage.getItem('sch_sts') || '[]'));
+            const [records, setRecords] = useState(() => JSON.parse(localStorage.getItem('sch_rec') || '{}'));
+            const [info, setInfo] = useState(() => JSON.parse(localStorage.getItem('sch_inf') || '{"name":"المدرسة الذكية","principal":"المدير","academicYear":"2025-2026"}'));
+            
+            const today = new Date().toISOString().split('T')[0];
+
+            useEffect(() => { localStorage.setItem('sch_sts', JSON.stringify(students)); }, [students]);
+            useEffect(() => { localStorage.setItem('sch_rec', JSON.stringify(records)); }, [records]);
+            useEffect(() => { localStorage.setItem('sch_inf', JSON.stringify(info)); }, [info]);
+
+            return (
+                <div className="flex flex-col md:flex-row min-h-screen">
+                    <aside className="w-full md:w-72 bg-slate-900 text-white p-8 flex-shrink-0 flex flex-col">
+                        <div className="mb-10">
+                            <h1 className="text-xl font-black text-blue-400 flex items-center gap-3 mb-2"><Icons.School/> {info.name}</h1>
+                            <p className="text-[10px] text-slate-500 font-bold uppercase tracking-widest">{info.academicYear}</p>
+                        </div>
+                        <nav className="space-y-2 flex-1">
+                            {[
+                                { id: 'dashboard', n: 'لوحة التحكم', i: <Icons.Chart/> },
+                                { id: 'attendance', n: 'رصد الحضور', i: <Icons.Calendar/> },
+                                { id: 'students', n: 'إدارة الطلاب', i: <Icons.Users/> },
+                                { id: 'settings', n: 'الإعدادات', i: <Icons.Settings/> }
+                            ].map(m => (
+                                <button key={m.id} onClick={() => setTab(m.id)} className={`w-full flex items-center gap-4 px-5 py-4 rounded-2xl transition-all ${tab === m.id ? 'bg-blue-600 text-white shadow-xl shadow-blue-900/40' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/50'}`}>
+                                    {m.i} <span className="font-black text-sm">{m.n}</span>
+                                </button>
+                            ))}
+                        </nav>
+                        <div className="mt-auto bg-gradient-to-r from-blue-600 to-indigo-600 p-5 rounded-3xl text-center shadow-lg">
+                            <p className="text-2xl font-black text-white">{students.length}</p>
+                            <p className="text-[10px] font-bold text-blue-100 uppercase">طالب مسجل</p>
+                        </div>
+                    </aside>
+                    <main className="flex-1 p-6 md:p-12 lg:p-16 max-w-7xl mx-auto w-full overflow-y-auto bg-slate-50">
+                        {tab === 'dashboard' && <Dashboard students={students} attendanceRecords={records} today={today} />}
+                        {tab === 'attendance' && <Attendance students={students} attendanceRecords={records} setAttendanceRecords={setRecords} today={today} schoolInfo={info} />}
+                        {tab === 'students' && <StudentsManagement students={students} setStudents={setStudents} />}
+                        {tab === 'settings' && <SettingsView schoolInfo={info} setSchoolInfo={setInfo} setStudents={setStudents} setAttendanceRecords={setRecords} />}
+                    </main>
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
